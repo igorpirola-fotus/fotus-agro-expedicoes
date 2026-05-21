@@ -8,8 +8,36 @@ export default function FileUpload({ storagePath, attachments = [], onAttachment
   const [uploading, setUploading] = useState(false)
   const [progress, setProgress] = useState(0)
 
-  const handleFiles = (files) => {
-    const file = files[0]
+  const compressImage = (file) => {
+    return new Promise((resolve) => {
+      const reader = new FileReader()
+      reader.readAsDataURL(file)
+      reader.onload = (event) => {
+        const img = new Image()
+        img.src = event.target.result
+        img.onload = () => {
+          const MAX_WIDTH = 1200
+          let { width, height } = img
+          // Só redimensiona se a imagem for maior que MAX_WIDTH
+          if (width > MAX_WIDTH) {
+            height = Math.round((height / width) * MAX_WIDTH)
+            width = MAX_WIDTH
+          }
+          const canvas = document.createElement('canvas')
+          canvas.width = width
+          canvas.height = height
+          const ctx = canvas.getContext('2d')
+          ctx.drawImage(img, 0, 0, width, height)
+          canvas.toBlob((blob) => {
+            resolve(new File([blob], file.name.replace(/\.[^/.]+$/, '.jpg'), { type: 'image/jpeg' }))
+          }, 'image/jpeg', 0.8)
+        }
+      }
+    })
+  }
+
+  const handleFiles = async (files) => {
+    let file = files[0]
     if (!file) return
     const allowed = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf']
     if (!allowed.includes(file.type)) {
@@ -22,8 +50,15 @@ export default function FileUpload({ storagePath, attachments = [], onAttachment
     }
 
     setUploading(true)
-    const storageRef = ref(storage, `${storagePath}/${Date.now()}_${file.name}`)
-    const task = uploadBytesResumable(storageRef, file)
+    setProgress(0)
+
+    let uploadFile = file
+    if (file.type.startsWith('image/')) {
+      uploadFile = await compressImage(file)
+    }
+
+    const storageRef = ref(storage, `${storagePath}/${Date.now()}_${uploadFile.name}`)
+    const task = uploadBytesResumable(storageRef, uploadFile)
 
     task.on(
       'state_changed',
@@ -33,7 +68,7 @@ export default function FileUpload({ storagePath, attachments = [], onAttachment
         const url = await getDownloadURL(task.snapshot.ref)
         onAttachmentsChange([
           ...attachments,
-          { name: file.name, url, type: file.type, size: file.size },
+          { name: uploadFile.name, url, type: uploadFile.type, size: uploadFile.size },
         ])
         setUploading(false)
         setProgress(0)
