@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react'
 import { doc, updateDoc } from 'firebase/firestore'
-import { db, appId, colPath } from '../lib/firebase.js'
+import { db, colPath } from '../lib/firebase.js'
 import { Truck, MapPin, Calendar, Plus, AlertTriangle, Briefcase } from 'lucide-react'
 import { formatDate } from '../utils/formatDate.js'
 import { getStatusColor } from '../utils/getStatusColor.js'
