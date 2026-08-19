@@ -1,12 +1,13 @@
-import admin from 'firebase-admin'
+import { initializeApp, cert } from 'firebase-admin/app'
+import { getFirestore } from 'firebase-admin/firestore'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 
 const __dir = dirname(fileURLToPath(import.meta.url))
 const svc = JSON.parse(readFileSync(join(__dir, 'firebase-service-account.json'), 'utf8'))
-admin.initializeApp({ credential: admin.credential.cert(svc) })
-const db = admin.firestore()
+initializeApp({ credential: cert(svc) })
+const db = getFirestore()
 
 const COLLECTIONS = ['users', 'expeditions', 'companies', 'visits', 'actions']
 
