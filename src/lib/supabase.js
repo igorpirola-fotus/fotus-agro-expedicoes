@@ -7,9 +7,13 @@ if (!url || !anonKey) {
   console.error('[supabase] VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY ausentes')
 }
 
-export const supabase = createClient(url, anonKey, {
-  auth: { persistSession: true, autoRefreshToken: true },
-})
+// Fallbacks só evitam o throw de import quando as env vars faltam (ex.: testes puros).
+// Em uso real as chaves reais vêm do .env.local / Vercel; sem elas as queries falham (esperado).
+export const supabase = createClient(
+  url || 'https://placeholder.supabase.co',
+  anonKey || 'placeholder-anon-key',
+  { auth: { persistSession: true, autoRefreshToken: true } },
+)
 
 // Bucket de anexos (uploads de visitas)
 export const STORAGE_BUCKET = 'anexos'
