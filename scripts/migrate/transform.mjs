@@ -1,5 +1,10 @@
 export const tsToIso = (v) => {
-  if (v && typeof v === 'object' && typeof v.seconds === 'number') return new Date(v.seconds * 1000).toISOString()
+  if (v && typeof v === 'object') {
+    // Firestore Timestamp serializa como {seconds,nanoseconds} ou {_seconds,_nanoseconds}
+    const s = typeof v.seconds === 'number' ? v.seconds
+      : typeof v._seconds === 'number' ? v._seconds : null
+    if (s !== null) return new Date(s * 1000).toISOString()
+  }
   return v ?? null
 }
 
