@@ -5,8 +5,15 @@ dist-ssr
 *.local
 
 # Ambiente local (contém segredos)
+.env
 .env.local
 .env.*.local
+
+# Migração (segredos e dumps)
+scripts/migrate/firebase-service-account.json
+scripts/migrate/export.json
+scripts/migrate/uid-map.json
+scripts/migrate/CREDENCIAIS-SENHAS-TEMPORARIAS.json
 
 # Editor
 .vscode/*
@@ -25,3 +32,5 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
+
+.vercel
