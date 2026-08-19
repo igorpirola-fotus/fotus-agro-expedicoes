@@ -16,4 +16,4 @@ export const supabase = createClient(
 )
 
 // Bucket de anexos (uploads de visitas)
-export const STORAGE_BUCKET = 'anexos'
+export const STORAGE_BUCKET = 'visitas'

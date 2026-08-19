@@ -71,10 +71,10 @@ alter publication supabase_realtime add table public.visits;
 alter publication supabase_realtime add table public.companies;
 alter publication supabase_realtime add table public.actions;
 
--- STORAGE (rodar DEPOIS de criar o bucket 'anexos' como Private no painel Storage)
-create policy "anexos_read" on storage.objects
-  for select using (bucket_id = 'anexos' and auth.uid() is not null);
-create policy "anexos_insert" on storage.objects
-  for insert with check (bucket_id = 'anexos' and auth.uid() is not null);
-create policy "anexos_delete" on storage.objects
-  for delete using (bucket_id = 'anexos' and auth.uid() is not null);
+-- STORAGE (bucket 'visitas', privado)
+create policy "visitas_read" on storage.objects
+  for select using (bucket_id = 'visitas' and auth.uid() is not null);
+create policy "visitas_insert" on storage.objects
+  for insert with check (bucket_id = 'visitas' and auth.uid() is not null);
+create policy "visitas_delete" on storage.objects
+  for delete using (bucket_id = 'visitas' and auth.uid() is not null);
