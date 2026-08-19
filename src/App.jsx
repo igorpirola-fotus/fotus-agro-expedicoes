@@ -1,15 +1,12 @@
 import React, { useState, useEffect } from 'react'
 import {
-  onAuthStateChanged, signOut, signInWithCustomToken,
-} from 'firebase/auth'
-import {
-  collection, query, orderBy, onSnapshot, doc, getDoc,
-} from 'firebase/firestore'
-import {
   Truck, CheckSquare, Briefcase, LayoutDashboard, Menu, X,
   LogOut, Loader2, CheckCircle2, AlertTriangle, BarChart3, Users,
 } from 'lucide-react'
-import { auth, db, colPath } from './lib/firebase.js'
+import { supabase } from './lib/supabase.js'
+import {
+  subscribeExpeditions, subscribeCompanies, subscribeActions, subscribeVisits, getProfile,
+} from './lib/db.js'
 import LoginScreen from './components/LoginScreen.jsx'
 import NavButton from './components/NavButton.jsx'
 import Dashboard from './components/Dashboard.jsx'
@@ -41,41 +38,26 @@ export default function App() {
 
   // Auth init
   useEffect(() => {
-    const init = async () => {
-      try {
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          await signInWithCustomToken(auth, __initial_auth_token)
-        }
-      } catch { /* login manual */ }
-    }
-    init()
-
-    const unsub = onAuthStateChanged(auth, async (currentUser) => {
-      setUser(currentUser)
-      if (currentUser) {
-        await loadProfile(currentUser)
-      } else {
-        setView('login')
-        setLoading(false)
-      }
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session?.user) { setUser(session.user); loadProfile(session.user) }
+      else { setView('login'); setLoading(false) }
     })
-    return () => unsub()
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      const u = session?.user || null
+      setUser(u)
+      if (u) loadProfile(u)
+      else { setUserProfile(null); setView('login'); setLoading(false) }
+    })
+    return () => sub.subscription.unsubscribe()
   }, [])
 
   const loadProfile = async (currentUser) => {
     try {
-      const snap = await getDoc(doc(db, 'users', currentUser.uid))
-      if (snap.exists()) {
-        const d = snap.data()
-        setUserProfile({ uid: currentUser.uid, name: d.name || currentUser.email, email: currentUser.email, role: d.role || 'executivo' })
-        setView('dashboard')
-      } else {
-        await signOut(auth)
-        showToast('Usuário não cadastrado. Contate o administrador.', 'error')
-      }
+      const profile = await getProfile(currentUser.id)
+      if (profile) { setUserProfile(profile); setView('dashboard') }
+      else { await supabase.auth.signOut(); showToast('Usuário não cadastrado. Contate o administrador.', 'error') }
     } catch {
-      await signOut(auth)
-      showToast('Erro ao carregar perfil. Verifique a conexão.', 'error')
+      await supabase.auth.signOut(); showToast('Erro ao carregar perfil. Verifique a conexão.', 'error')
     }
     setLoading(false)
   }
@@ -85,38 +67,17 @@ export default function App() {
   // Realtime data
   useEffect(() => {
     if (!user) return
-
-    const handleErr = (col) => (err) => {
-      console.error(`[Firestore] ${col} error:`, err.code, err.message)
-      setDataError(`${col}: ${err.code} — ${err.message}`)
-    }
-
-    const unsubExp = onSnapshot(
-      query(collection(db, colPath('expeditions')), orderBy('createdAt', 'desc')),
-      snap => { setDataError(null); setExpeditions(snap.docs.map(d => ({ id: d.id, ...d.data() }))) },
-      handleErr('expeditions'),
-    )
-    const unsubComp = onSnapshot(
-      collection(db, colPath('companies')),
-      snap => setCompanies(snap.docs.map(d => ({ id: d.id, ...d.data() }))),
-      handleErr('companies'),
-    )
-    const unsubAct = onSnapshot(
-      collection(db, colPath('actions')),
-      snap => setActions(snap.docs.map(d => ({ id: d.id, ...d.data() }))),
-      handleErr('actions'),
-    )
-    const unsubVis = onSnapshot(
-      collection(db, colPath('visits')),
-      snap => setVisits(snap.docs.map(d => ({ id: d.id, ...d.data() }))),
-      handleErr('visits'),
-    )
-
-    return () => { unsubExp(); unsubComp(); unsubAct(); unsubVis() }
+    const unsubs = [
+      subscribeExpeditions(setExpeditions),
+      subscribeCompanies(setCompanies),
+      subscribeActions(setActions),
+      subscribeVisits(setVisits),
+    ]
+    return () => unsubs.forEach(u => u())
   }, [user])
 
   const logout = async () => {
-    await signOut(auth)
+    await supabase.auth.signOut()
     setUserProfile(null)
     setExpeditions([]); setCompanies([]); setActions([]); setVisits([])
   }

@@ -1,9 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import {
-  collection, query, where, getDocs, doc, writeBatch,
-  serverTimestamp,
-} from 'firebase/firestore'
-import { db, colPath } from '../../lib/firebase.js'
+import { getVisitsByExpedition, closeExpeditionBundle, newId } from '../../lib/db.js'
 import { CheckSquare, Loader2 } from 'lucide-react'
 import Modal from '../ui/Modal.jsx'
 import Button from '../ui/Button.jsx'
@@ -18,17 +14,15 @@ export default function PostExpeditionModal({ expedition, onClose, showToast }) 
   const [visitFeedback, setVisitFeedback] = useState({})
 
   useEffect(() => {
-    const fetch = async () => {
-      const q = query(collection(db, colPath('visits')), where('expeditionId', '==', expedition.id))
-      const snap = await getDocs(q)
-      const data = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+    const load = async () => {
+      const data = await getVisitsByExpedition(expedition.id)
       setVisits(data)
       const init = {}
       data.forEach(v => { init[v.id] = { objectiveMet: true, nextSteps: '', createAction: false, occurred: v.status !== 'nao_ocorreu' } })
       setVisitFeedback(init)
       setLoading(false)
     }
-    fetch()
+    load()
   }, [expedition.id])
 
   const update = (id, field, value) =>
@@ -37,37 +31,50 @@ export default function PostExpeditionModal({ expedition, onClose, showToast }) 
   const handleSubmit = async () => {
     setIsSubmitting(true)
     try {
-      const batch = writeBatch(db)
-      batch.update(doc(db, colPath('expeditions'), expedition.id), {
-        status: 'concluida', postReport: generalFeedback, updatedAt: serverTimestamp(),
-      })
-
-      for (const visit of visits) {
+      const visitUpdates = visits.map(visit => {
         const fb = visitFeedback[visit.id]
-        const finalStatus = !fb.occurred ? 'nao_ocorreu' : 'realizada'
-        batch.update(doc(db, colPath('visits'), visit.id), {
-          status: finalStatus, objectiveMet: fb.objectiveMet, notesPos: fb.nextSteps,
-        })
-        if (visit.companyId) {
-          batch.update(doc(db, colPath('companies'), visit.companyId), {
+        return {
+          id: visit.id,
+          status: !fb.occurred ? 'nao_ocorreu' : 'realizada',
+          objectiveMet: fb.objectiveMet,
+          notesPos: fb.nextSteps,
+        }
+      })
+      const companyUpdates = visits
+        .filter(visit => visit.companyId)
+        .map(visit => {
+          const fb = visitFeedback[visit.id]
+          return {
+            id: visit.companyId,
             lastVisitDate: new Date().toISOString().split('T')[0],
             lastVisitOutcome: fb.objectiveMet ? 'Sucesso' : 'Falhou/Parcial',
             lastVisitNextSteps: fb.nextSteps,
             lastVisitUserName: expedition.userName,
-          })
-        }
-        if (fb.createAction && fb.nextSteps.trim()) {
-          const actionRef = doc(collection(db, colPath('actions')))
-          batch.set(actionRef, {
+          }
+        })
+      const actions = visits
+        .filter(visit => {
+          const fb = visitFeedback[visit.id]
+          return fb.createAction && fb.nextSteps.trim()
+        })
+        .map(visit => {
+          const fb = visitFeedback[visit.id]
+          return {
+            id: newId(),
             expeditionId: expedition.id, companyId: visit.companyId, companyName: visit.companyName,
             title: fb.nextSteps.substring(0, 50) + (fb.nextSteps.length > 50 ? '...' : ''),
             description: fb.nextSteps, priority: 'media', status: 'aberta',
-            dueDate: daysFromNow(7), responsibleId: expedition.userId, createdAt: serverTimestamp(),
-          })
-        }
-      }
+            dueDate: daysFromNow(7), responsibleId: expedition.userId,
+          }
+        })
 
-      await batch.commit()
+      await closeExpeditionBundle({
+        expeditionId: expedition.id,
+        postReport: generalFeedback,
+        visitUpdates,
+        companyUpdates,
+        actions,
+      })
       showToast('Relatório de Pós-Expedição salvo! Ações e empresas atualizadas.')
       onClose()
     } catch (err) {

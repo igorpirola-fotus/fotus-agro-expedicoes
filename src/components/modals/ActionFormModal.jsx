@@ -1,6 +1,5 @@
 import React, { useState } from 'react'
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore'
-import { db, colPath } from '../../lib/firebase.js'
+import { addAction, newId } from '../../lib/db.js'
 import Modal from '../ui/Modal.jsx'
 import Button from '../ui/Button.jsx'
 import Input from '../ui/Input.jsx'
@@ -23,12 +22,12 @@ export default function ActionFormModal({ onClose, user, initialData = {}, compa
       formData.companyName ||
       companies.find(c => c.id === formData.companyId)?.name ||
       'Geral'
-    await addDoc(collection(db, colPath('actions')), {
+    await addAction({
+      id: newId(),
       ...formData,
       companyName,
-      responsibleId: user?.uid || 'user',
+      responsibleId: user?.uid || user?.id || 'user',
       status: 'aberta',
-      createdAt: serverTimestamp(),
     })
     showToast('Ação criada com sucesso!')
     onClose()

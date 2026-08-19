@@ -1,6 +1,5 @@
 import React, { useState, useMemo } from 'react'
-import { doc, updateDoc } from 'firebase/firestore'
-import { db, colPath } from '../lib/firebase.js'
+import { updateExpeditionStatus } from '../lib/db.js'
 import { Truck, MapPin, Calendar, Plus, AlertTriangle, Briefcase } from 'lucide-react'
 import { formatDate } from '../utils/formatDate.js'
 import { getStatusColor } from '../utils/getStatusColor.js'
@@ -64,14 +63,14 @@ export default function ExpeditionList({
   }, [myExpeditions])
 
   const handleApprove = async (exp) => {
-    await updateDoc(doc(db, colPath('expeditions'), exp.id), { status: 'planejada' })
+    await updateExpeditionStatus(exp.id, 'planejada')
     showToast('Expedição Aprovada!')
     notifyExpeditionApproved(exp)
   }
 
   const handleReject = async (exp, reason) => {
     if (!reason) { showToast('Informe o motivo da reprovação.', 'error'); return }
-    await updateDoc(doc(db, colPath('expeditions'), exp.id), { status: 'devolvida', rejectionReason: reason })
+    await updateExpeditionStatus(exp.id, 'devolvida', { rejectionReason: reason })
     showToast('Expedição devolvida para ajustes.', 'error')
     notifyExpeditionRejected(exp, reason)
     setRejectingExp(null)
@@ -140,9 +139,9 @@ export default function ExpeditionList({
                     onSelect={onSelect}
                     onApprove={handleApprove}
                     onReject={() => setRejectingExp(exp)}
-                    onStart={() => { updateDoc(doc(db, colPath('expeditions'), exp.id), { status: 'em_andamento' }); showToast('Viagem Iniciada!') }}
+                    onStart={() => { updateExpeditionStatus(exp.id, 'em_andamento'); showToast('Viagem Iniciada!') }}
                     onClose={() => setClosingExpedition(exp)}
-                    onResubmit={() => { updateDoc(doc(db, colPath('expeditions'), exp.id), { status: 'aguardando_aprovacao', rejectionReason: null }); showToast('Reenviada para aprovação!') }}
+                    onResubmit={() => { updateExpeditionStatus(exp.id, 'aguardando_aprovacao', { rejectionReason: null }); showToast('Reenviada para aprovação!') }}
                   />
                 ))}
                 {myExpeditions.filter(e => col.statuses.includes(e.status)).length === 0 && (

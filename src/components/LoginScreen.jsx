@@ -1,6 +1,5 @@
 import React, { useState } from 'react'
-import { signInWithEmailAndPassword } from 'firebase/auth'
-import { auth } from '../lib/firebase.js'
+import { supabase } from '../lib/supabase.js'
 import { Truck, Loader2, AlertTriangle } from 'lucide-react'
 import Input from './ui/Input.jsx'
 import Button from './ui/Button.jsx'
@@ -17,16 +16,17 @@ export default function LoginScreen() {
     if (!email || !password) { setErrorMsg('Preencha o e-mail e a senha.'); return }
     setIsLoading(true)
     try {
-      await signInWithEmailAndPassword(auth, email, password)
-    } catch (error) {
-      const msgs = {
-        'auth/user-not-found': 'Usuário não encontrado. Contate o administrador.',
-        'auth/wrong-password': 'Senha incorreta. Tente novamente.',
-        'auth/invalid-email': 'Formato de e-mail inválido.',
-        'auth/invalid-credential': 'E-mail ou senha incorretos.',
-        'auth/too-many-requests': 'Muitas tentativas. Aguarde alguns minutos.',
+      const { error } = await supabase.auth.signInWithPassword({ email, password })
+      if (error) {
+        const msgs = {
+          'Invalid login credentials': 'E-mail ou senha incorretos.',
+          'Email not confirmed': 'E-mail ainda não confirmado.',
+        }
+        setErrorMsg(msgs[error.message] || 'Erro no login: ' + error.message)
+        setIsLoading(false)
       }
-      setErrorMsg(msgs[error.code] || 'Erro no login: ' + error.message)
+    } catch (error) {
+      setErrorMsg('Erro no login: ' + error.message)
       setIsLoading(false)
     }
   }

@@ -1,6 +1,5 @@
 import React, { useState, useMemo } from 'react'
-import { doc, updateDoc } from 'firebase/firestore'
-import { db, colPath } from '../lib/firebase.js'
+import { updateActionStatus } from '../lib/db.js'
 import { CheckSquare, Plus, Calendar } from 'lucide-react'
 import { formatDate, isOverdue } from '../utils/formatDate.js'
 import Button from './ui/Button.jsx'
@@ -34,8 +33,8 @@ export default function ActionPlanGlobal({ actions, userProfile, companies, user
     return list
   }, [actions, userProfile, search, priorityFilter, dateFrom, dateTo])
 
-  const markDone = (action) => {
-    updateDoc(doc(db, colPath('actions'), action.id), { status: 'concluida' })
+  const markDone = async (action) => {
+    await updateActionStatus(action.id, 'concluida')
     showToast('Concluído!')
   }
 

@@ -1,6 +1,5 @@
 import React, { useRef, useState } from 'react'
-import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage'
-import { storage } from '../../lib/firebase.js'
+import { supabase, STORAGE_BUCKET } from '../../lib/supabase.js'
 import { Paperclip, X, Loader2, FileText, Image } from 'lucide-react'
 
 export default function FileUpload({ storagePath, attachments = [], onAttachmentsChange }) {
@@ -57,23 +56,29 @@ export default function FileUpload({ storagePath, attachments = [], onAttachment
       uploadFile = await compressImage(file)
     }
 
-    const storageRef = ref(storage, `${storagePath}/${Date.now()}_${uploadFile.name}`)
-    const task = uploadBytesResumable(storageRef, uploadFile)
-
-    task.on(
-      'state_changed',
-      (snap) => setProgress(Math.round((snap.bytesTransferred / snap.totalBytes) * 100)),
-      () => setUploading(false),
-      async () => {
-        const url = await getDownloadURL(task.snapshot.ref)
-        onAttachmentsChange([
-          ...attachments,
-          { name: uploadFile.name, url, type: uploadFile.type, size: uploadFile.size },
-        ])
-        setUploading(false)
-        setProgress(0)
-      },
-    )
+    const path = `${storagePath}/${Date.now()}_${uploadFile.name}`
+    setProgress(50)
+    const { error: upErr } = await supabase.storage.from(STORAGE_BUCKET).upload(path, uploadFile, {
+      contentType: uploadFile.type, upsert: false,
+    })
+    if (upErr) {
+      alert('Falha no upload: ' + upErr.message)
+      setUploading(false); setProgress(0); return
+    }
+    // Bucket privado → URL assinada (guardamos também o path para reemitir no futuro)
+    const { data: signed, error: sErr } = await supabase.storage
+      .from(STORAGE_BUCKET).createSignedUrl(path, 60 * 60 * 24 * 365)
+    if (sErr) {
+      alert('Falha ao gerar URL: ' + sErr.message)
+      setUploading(false); setProgress(0); return
+    }
+    setProgress(100)
+    onAttachmentsChange([
+      ...attachments,
+      { name: uploadFile.name, url: signed.signedUrl, path, type: uploadFile.type, size: uploadFile.size },
+    ])
+    setUploading(false)
+    setProgress(0)
   }
 
   const remove = (idx) =>

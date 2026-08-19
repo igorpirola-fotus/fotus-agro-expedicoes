@@ -1,6 +1,5 @@
 import React, { useState } from 'react'
-import { doc, updateDoc } from 'firebase/firestore'
-import { db, colPath, storagePrefixo } from '../../lib/firebase.js'
+import { updateVisit } from '../../lib/db.js'
 import Modal from '../ui/Modal.jsx'
 import Button from '../ui/Button.jsx'
 import FileUpload from '../ui/FileUpload.jsx'
@@ -13,7 +12,7 @@ export default function VisitDetailModal({ visit, onClose, user, showToast }) {
   const [showActionForm, setShowActionForm] = useState(false)
 
   const handleSave = async () => {
-    await updateDoc(doc(db, colPath('visits'), visit.id), { status, notesPos, attachments })
+    await updateVisit(visit.id, { status, notesPos, attachments })
     showToast('Visita atualizada!')
     onClose()
   }
@@ -65,7 +64,7 @@ export default function VisitDetailModal({ visit, onClose, user, showToast }) {
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">Anexos (fotos, documentos)</label>
           <FileUpload
-            storagePath={`${storagePrefixo}/visits/${visit.id}`}
+            storagePath={`visits/${visit.id}`}
             attachments={attachments}
             onAttachmentsChange={setAttachments}
           />
