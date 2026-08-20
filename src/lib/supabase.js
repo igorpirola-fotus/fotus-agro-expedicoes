@@ -1,7 +1,13 @@
 import { createClient } from '@supabase/supabase-js'
 
-const url = import.meta.env.VITE_SUPABASE_URL
-const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
+// Normaliza valores vindos de env vars: remove espaços e aspas acidentais.
+const clean = (v) => (v ?? '').toString().trim().replace(/^["']+|["']+$/g, '')
+
+let url = clean(import.meta.env.VITE_SUPABASE_URL)
+const anonKey = clean(import.meta.env.VITE_SUPABASE_ANON_KEY)
+
+// Tolera URL sem protocolo (ex.: "abc.supabase.co") — prefixa https:// automaticamente.
+if (url && !/^https?:\/\//i.test(url)) url = 'https://' + url
 
 if (!url || !anonKey) {
   console.error('[supabase] VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY ausentes')
