@@ -1,8 +1,5 @@
 import React, { useState } from 'react'
-import {
-  collection, doc, writeBatch, serverTimestamp,
-} from 'firebase/firestore'
-import { db, colPath } from '../../lib/firebase.js'
+import { createExpeditionBundle, newId } from '../../lib/db.js'
 import { MapPin, Plus, Trash2, Loader2 } from 'lucide-react'
 import Modal from '../ui/Modal.jsx'
 import Button from '../ui/Button.jsx'
@@ -34,22 +31,9 @@ export default function CreateExpeditionModal({ onClose, companies, user, userPr
     if (totalLeads === 0) { showToast('Adicione pelo menos um lead em alguma rota.', 'error'); return }
     setIsSubmitting(true)
     try {
-      const batch = writeBatch(db)
-      const expRef = doc(collection(db, colPath('expeditions')))
-
-      const expeditionData = {
-        ...formData,
-        userId: user.uid,
-        userName: userProfile?.name || user.email || 'Executivo',
-        status: 'aguardando_aprovacao',
-        costs: { ...costs, totalFuelCost, grandTotal },
-        routes: routes.map(r => ({ from: r.from, to: r.to, distance: r.distance, leadsCount: r.leads.length })),
-        totalCompanies: totalLeads,
-        totals: { km: totalDistance, cost: grandTotal },
-        createdAt: serverTimestamp(),
-      }
-
-      batch.set(expRef, expeditionData)
+      const expId = newId()
+      const newCompanies = []
+      const visits = []
 
       for (const route of routes) {
         for (const lead of route.leads) {
@@ -59,28 +43,38 @@ export default function CreateExpeditionModal({ onClose, companies, user, userPr
           if (existing) {
             companyId = existing.id
           } else {
-            const compRef = doc(collection(db, colPath('companies')))
-            batch.set(compRef, {
+            companyId = newId()
+            newCompanies.push({
+              id: companyId,
               name: lead.name.trim(), city: route.to || route.from || 'Desconhecida',
               state: formData.region, segment: 'Prospect/Lead',
               createdByUserName: userProfile?.name || user.email || 'Sistema',
-              createdAt: serverTimestamp(),
             })
-            companyId = compRef.id
           }
-          const visitRef = doc(collection(db, colPath('visits')))
-          batch.set(visitRef, {
-            expeditionId: expRef.id, companyId, companyName: lead.name.trim(),
+          visits.push({
+            id: newId(),
+            expeditionId: expId, companyId, companyName: lead.name.trim(),
             city: route.to || 'Em rota', status: 'planejada',
             notesPre: lead.objective || 'Objetivo não especificado',
-            createdAt: serverTimestamp(),
           })
         }
       }
 
-      await batch.commit()
+      const expeditionData = {
+        id: expId,
+        ...formData,
+        userId: user.id,
+        userName: userProfile?.name || user.email || 'Executivo',
+        status: 'aguardando_aprovacao',
+        costs: { ...costs, totalFuelCost, grandTotal },
+        routes: routes.map(r => ({ from: r.from, to: r.to, distance: r.distance, leadsCount: r.leads.length })),
+        totalCompanies: totalLeads,
+        totals: { km: totalDistance, cost: grandTotal },
+      }
+
+      await createExpeditionBundle({ expedition: expeditionData, companies: newCompanies, visits })
       showToast('Expedição enviada para aprovação!')
-      notifyExpeditionSubmitted({ ...expeditionData, id: expRef.id }, userProfile?.name)
+      notifyExpeditionSubmitted({ ...expeditionData, id: expId }, userProfile?.name)
       onClose()
     } catch (err) {
       showToast('Erro ao enviar expedição: ' + err.message, 'error')

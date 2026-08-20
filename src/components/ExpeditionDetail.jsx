@@ -1,6 +1,5 @@
 import React, { useState } from 'react'
-import { collection, addDoc, doc, updateDoc, serverTimestamp } from 'firebase/firestore'
-import { db, colPath } from '../lib/firebase.js'
+import { updateExpeditionStatus, addVisit, updateActionStatus, newId } from '../lib/db.js'
 import {
   ArrowLeft, MapPin, BarChart3, CheckSquare, CheckCircle2,
   Clock, Plus, AlertTriangle, ArrowRight,
@@ -29,7 +28,7 @@ export default function ExpeditionDetail({
   if (!expedition) return <div>Expedição não encontrada</div>
 
   const handleStatusChange = async (newStatus) => {
-    await updateDoc(doc(db, colPath('expeditions'), expeditionId), { status: newStatus })
+    await updateExpeditionStatus(expeditionId, newStatus)
     showToast(`Status atualizado para ${newStatus.replace(/_/g, ' ')}`)
   }
 
@@ -40,7 +39,7 @@ export default function ExpeditionDetail({
 
   const handleReject = async (reason) => {
     if (!reason) { showToast('Informe o motivo.', 'error'); return }
-    await updateDoc(doc(db, colPath('expeditions'), expeditionId), { status: 'devolvida', rejectionReason: reason })
+    await updateExpeditionStatus(expeditionId, 'devolvida', { rejectionReason: reason })
     showToast('Expedição devolvida para ajustes.', 'error')
     notifyExpeditionRejected(expedition, reason)
     setIsRejecting(false)
@@ -49,11 +48,11 @@ export default function ExpeditionDetail({
   const handleAddVisit = async (companyId) => {
     const comp = companies.find(c => c.id === companyId)
     if (!comp) return
-    await addDoc(collection(db, colPath('visits')), {
+    await addVisit({
+      id: newId(),
       expeditionId, companyId: comp.id, companyName: comp.name,
       city: comp.city, status: 'planejada',
       date: new Date().toISOString().split('T')[0],
-      createdAt: serverTimestamp(),
     })
     showToast('Empresa adicionada ao roteiro')
     setModalType(null)
@@ -89,7 +88,7 @@ export default function ExpeditionDetail({
             )}
             {expedition.status === 'devolvida' && userProfile.role === 'executivo' && (
               <Button size="sm" className="bg-purple-600 hover:bg-purple-700" onClick={() => {
-                updateDoc(doc(db, colPath('expeditions'), expeditionId), { status: 'aguardando_aprovacao', rejectionReason: null })
+                updateExpeditionStatus(expeditionId, 'aguardando_aprovacao', { rejectionReason: null })
                 showToast('Reenviada para aprovação!')
               }}>Reenviar p/ Aprovação</Button>
             )}
@@ -195,7 +194,7 @@ export default function ExpeditionDetail({
                           <div className="flex justify-between items-start">
                             <h5 className={`font-bold text-sm ${status === 'concluida' ? 'line-through text-emerald-900 decoration-emerald-300' : 'text-gray-800'}`}>{action.title}</h5>
                             {status !== 'concluida' && (
-                              <button onClick={() => { updateDoc(doc(db, colPath('actions'), action.id), { status: 'concluida' }); showToast('Ação concluída!') }} className="text-gray-300 hover:text-emerald-500"><CheckSquare size={18} /></button>
+                              <button onClick={() => { updateActionStatus(action.id, 'concluida'); showToast('Ação concluída!') }} className="text-gray-300 hover:text-emerald-500"><CheckSquare size={18} /></button>
                             )}
                           </div>
                           <p className="text-xs text-gray-500 mt-1">{action.companyName}</p>

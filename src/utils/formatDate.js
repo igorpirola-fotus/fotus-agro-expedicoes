@@ -1,11 +1,9 @@
 export function formatDate(dateString) {
   if (!dateString) return '-'
-  try {
-    const [year, month, day] = dateString.split('-')
-    return `${day}/${month}/${year}`
-  } catch {
-    return dateString
-  }
+  const parts = String(dateString).split('-')
+  if (parts.length !== 3 || parts.some(p => !p)) return dateString
+  const [year, month, day] = parts
+  return `${day}/${month}/${year}`
 }
 
 export function todayISO() {

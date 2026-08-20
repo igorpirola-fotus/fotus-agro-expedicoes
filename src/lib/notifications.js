@@ -1,25 +1,8 @@
-import { collection, query, where, getDocs } from 'firebase/firestore'
-import { db } from './firebase.js'
+import { getManagerEmails as _getManagerEmails, getUserEmail as _getUserEmail } from './db.js'
 
-async function getManagerEmails() {
-  try {
-    const q = query(collection(db, 'users'), where('role', '==', 'gerente'))
-    const snap = await getDocs(q)
-    return snap.docs.map(d => d.data().email).filter(Boolean)
-  } catch {
-    return []
-  }
-}
-
-async function getUserEmail(uid) {
-  try {
-    const snap = await getDocs(query(collection(db, 'users'), where('uid', '==', uid)))
-    if (!snap.empty) return snap.docs[0].data().email
-    return null
-  } catch {
-    return null
-  }
-}
+// Wrappers defensivos: uma falha ao buscar e-mail nunca deve bloquear o fluxo principal.
+const getManagerEmails = async () => { try { return await _getManagerEmails() } catch { return [] } }
+const getUserEmail = async (uid) => { try { return await _getUserEmail(uid) } catch { return null } }
 
 async function sendEmail(to, subject, html) {
   if (!to || (Array.isArray(to) && to.length === 0)) return

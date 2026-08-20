@@ -1,11 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import {
-  collection, getDocs, doc, setDoc, deleteDoc, query, orderBy,
-} from 'firebase/firestore'
-import {
-  getAuth, createUserWithEmailAndPassword,
-} from 'firebase/auth'
-import { db } from '../lib/firebase.js'
+import { supabase } from '../lib/supabase.js'
 import {
   Users, Plus, Trash2, Mail, Shield, User, Loader2, X,
 } from 'lucide-react'
@@ -33,14 +27,27 @@ export default function Equipe({ userProfile, showToast }) {
     loadMembers()
   }, [])
 
+  const callAdmin = async (action, payload) => {
+    const { data: { session } } = await supabase.auth.getSession()
+    const res = await fetch('/api/admin-users', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token}` },
+      body: JSON.stringify({ action, payload }),
+    })
+    const json = await res.json()
+    if (!res.ok) throw new Error(json.error || 'Erro')
+    return json
+  }
+
   const loadMembers = async () => {
     setLoading(true)
     try {
-      const snap = await getDocs(collection(db, 'users'))
-      const list = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+      const { data, error } = await supabase.from('profiles').select('*')
+      if (error) throw error
+      const list = (data || []).map(d => ({ id: d.id, name: d.name, email: d.email, role: d.role }))
       list.sort((a, b) => (a.name || '').localeCompare(b.name || ''))
       setMembers(list)
-    } catch (err) {
+    } catch {
       showToast('Erro ao carregar equipe.', 'error')
     }
     setLoading(false)
@@ -53,26 +60,15 @@ export default function Equipe({ userProfile, showToast }) {
     }
     setSaving(true)
     try {
-      // Cria o usuário no Firebase Auth
-      const secondaryAuth = getAuth()
-      const cred = await createUserWithEmailAndPassword(secondaryAuth, form.email.trim(), form.password)
-      const uid = cred.user.uid
-      // Salva o perfil no Firestore
-      await setDoc(doc(db, 'users', uid), {
-        name: form.name.trim(),
-        email: form.email.trim(),
-        role: form.role,
-      })
+      await callAdmin('create', { name: form.name.trim(), email: form.email.trim(), password: form.password, role: form.role })
       showToast(`${form.name} adicionado(a) à equipe!`)
       setForm({ name: '', email: '', password: '', role: 'executivo' })
       setShowForm(false)
       loadMembers()
     } catch (err) {
-      const msg = err.code === 'auth/email-already-in-use'
-        ? 'E-mail já cadastrado.'
-        : err.code === 'auth/weak-password'
-        ? 'Senha muito fraca (mínimo 6 caracteres).'
-        : 'Erro ao adicionar membro.'
+      const msg = /already/i.test(err.message) ? 'E-mail já cadastrado.'
+        : /password/i.test(err.message) ? 'Senha muito fraca (mínimo 6 caracteres).'
+        : err.message || 'Erro ao adicionar membro.'
       showToast(msg, 'error')
     }
     setSaving(false)
@@ -81,7 +77,7 @@ export default function Equipe({ userProfile, showToast }) {
   const handleRemove = async (member) => {
     if (!window.confirm(`Remover ${member.name} da equipe?`)) return
     try {
-      await deleteDoc(doc(db, 'users', member.id))
+      await callAdmin('delete', { id: member.id })
       showToast(`${member.name} removido(a).`)
       loadMembers()
     } catch {

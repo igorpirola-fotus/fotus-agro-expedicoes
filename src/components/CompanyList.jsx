@@ -1,6 +1,5 @@
 import React, { useState, useMemo } from 'react'
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore'
-import { db, colPath } from '../lib/firebase.js'
+import { addCompany, newId } from '../lib/db.js'
 import { Plus, CheckCircle2, AlertTriangle, UserCircle } from 'lucide-react'
 import { formatDate } from '../utils/formatDate.js'
 import Button from './ui/Button.jsx'
@@ -38,10 +37,10 @@ export default function CompanyList({ companies, showToast, userProfile }) {
 
   const handleSubmit = async () => {
     if (!formData.name) { showToast('Nome da empresa é obrigatório.', 'error'); return }
-    await addDoc(collection(db, colPath('companies')), {
+    await addCompany({
+      id: newId(),
       ...formData,
       createdByUserName: userProfile?.name || 'Sistema',
-      createdAt: serverTimestamp(),
     })
     showToast('Empresa cadastrada!')
     setIsModalOpen(false)
